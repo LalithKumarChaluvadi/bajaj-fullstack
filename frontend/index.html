@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>BFHL Analyzer</title>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: #f4f6f8;
+      padding: 30px;
+    }
+
+    textarea {
+      width: 300px;
+      height: 120px;
+      padding: 10px;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin-top: 10px;
+      background: blue;
+      color: white;
+      border: none;
+    }
+
+    .box {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: left;
+      width: 80%;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .tree { background: #d4edda; }
+    .cycle { background: #f8d7da; }
+    .invalid { background: #fff3cd; }
+    .duplicate { background: #d1ecf1; }
+    .summary { background: #e2e3f3; }
+
+  </style>
+</head>
+
+<body>
+
+<h2>BFHL Analyzer</h2>
+
+<textarea id="input">
+A->B
+A->C
+B->D
+X->Y
+Y->Z
+Z->X
+hello
+A->B
+</textarea>
+
+<br>
+<button onclick="sendData()">Submit</button>
+
+<div id="output"></div>
+
+<script>
+async function sendData() {
+
+  const lines = document.getElementById("input").value
+    .split("\n")
+    .map(x => x.trim())
+    .filter(x => x);
+
+  const res = await fetch("http://localhost:5000/bfhl", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data: lines })
+  });
+
+  const data = await res.json();
+
+  const output = document.getElementById("output");
+  output.innerHTML = "";
+
+  // Trees & cycles
+  data.hierarchies.forEach(h => {
+    if (h.has_cycle) {
+      output.innerHTML += `<div class="box cycle">
+        <b>Cycle detected at root:</b> ${h.root}
+      </div>`;
+    } else {
+      output.innerHTML += `<div class="box tree">
+        <b>Tree Root:</b> ${h.root}<br>
+        <b>Depth:</b> ${h.depth}<br>
+        <pre>${JSON.stringify(h.tree, null, 2)}</pre>
+      </div>`;
+    }
+  });
+
+  // Invalid
+  output.innerHTML += `<div class="box invalid">
+    <b>Invalid Inputs:</b><br>
+    ${JSON.stringify(data.invalid_entries)}
+  </div>`;
+
+  // Duplicate
+  output.innerHTML += `<div class="box duplicate">
+    <b>Duplicate Edges:</b><br>
+    ${JSON.stringify(data.duplicate_edges)}
+  </div>`;
+
+  // Summary
+  output.innerHTML += `<div class="box summary">
+    <b>Total Trees:</b> ${data.summary.total_trees}<br>
+    <b>Total Cycles:</b> ${data.summary.total_cycles}<br>
+    <b>Largest Root:</b> ${data.summary.largest_tree_root}
+  </div>`;
+}
+</script>
+
+</body>
+</html>
